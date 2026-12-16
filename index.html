@@ -85,9 +85,14 @@ body::after{background:radial-gradient(36% 30% at 78% 30%,rgba(25,211,197,.26),t
 @keyframes driftA{0%{transform:translate3d(-14%,-6%,0) rotate(-3deg)}100%{transform:translate3d(18%,8%,0) rotate(4deg)}}
 @keyframes driftB{0%{transform:translate3d(16%,6%,0) rotate(3deg)}100%{transform:translate3d(-18%,-8%,0) rotate(-4deg)}}
 @media (prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
+#stars{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+html{background:#020812 !important}
+body{background:none !important}
+body::before,body::after{display:none !important}
 </style>
 </head>
 <body>
+<canvas id="stars" aria-hidden="true"></canvas>
 <header class="hero"><div class="logo"><svg class="mono" viewBox="0 18 200 152" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Jayam Plastics logo: three colourful hanger layers">
 <defs><linearGradient id="hk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient></defs>
 <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="13">
@@ -156,6 +161,67 @@ function openCat(){ov.hidden=false;document.body.style.overflow="hidden";ov.scro
 function closeCat(){ov.hidden=true;document.body.style.overflow="";ob.focus()}
 ob.addEventListener("click",openCat);cb.addEventListener("click",closeCat);
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!ov.hidden)closeCat()});
+
+(function(){
+var c=document.getElementById("stars");if(!c)return;
+var x=c.getContext("2d"),S=[],W=0,H=0,m={x:-9999,y:-9999},last=0;
+var calm=window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches;
+function sprite(rgb){
+ var s=document.createElement("canvas");s.width=s.height=64;
+ var g=s.getContext("2d"),r=g.createRadialGradient(32,32,0,32,32,32);
+ r.addColorStop(0,"rgba(255,255,255,1)");r.addColorStop(.14,"rgba("+rgb+",1)");
+ r.addColorStop(.35,"rgba("+rgb+",.22)");r.addColorStop(1,"rgba("+rgb+",0)");
+ g.fillStyle=r;g.fillRect(0,0,64,64);return s;
+}
+var blue=sprite("110,180,255"),white=sprite("215,235,255"),orange=sprite("255,185,125");
+function add(px,py,r,a){
+ var q=Math.random();
+ S.push({x:px,y:py,ox:0,oy:0,r:r,a:a,img:q<.5?blue:q<.88?white:orange,
+  t:Math.random()*6.28,s:.3+Math.random()*.9});
+}
+function size(){
+ var d=Math.min(window.devicePixelRatio||1,2);
+ W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);
+ S=[];
+ /* stars spread evenly over the whole screen, one per grid cell */
+ var cell=Math.max(14,Math.sqrt(W*H/4500)),px,py,q;
+ for(py=0;py<H;py+=cell)for(px=0;px<W;px+=cell){
+  q=Math.random();
+  add(px+Math.random()*cell,py+Math.random()*cell,
+   q>.985?5+Math.random()*3:q>.9?3+Math.random()*2:1.2+Math.random()*1.6,
+   .35+Math.random()*.45);
+ }
+}
+function move(e){var p=e.touches?e.touches[0]:e;m.x=p.clientX;m.y=p.clientY}
+function leave(){m.x=m.y=-9999}
+addEventListener("mousemove",move);
+addEventListener("touchstart",move,{passive:true});
+addEventListener("touchmove",move,{passive:true});
+addEventListener("touchend",leave);addEventListener("touchcancel",leave);
+document.addEventListener("mouseleave",leave);
+addEventListener("resize",function(){if(innerWidth!==W||Math.abs(innerHeight-H)>120)size()});
+var R=140,PUSH=55,GO=.045,BACK=.018; /* lower GO / BACK = slower movement */
+function draw(now){
+ var t=now/1000,k=Math.min(3,(now-last)/16.7||1);last=now;
+ x.globalCompositeOperation="source-over";x.globalAlpha=1;
+ x.fillStyle="#020812";x.fillRect(0,0,W,H);
+ x.globalCompositeOperation="lighter";
+ for(var i=0;i<S.length;i++){
+  var s=S[i],tx=0,ty=0;
+  if(!calm){
+   var dx=s.x-m.x,dy=s.y-m.y,d2=dx*dx+dy*dy;
+   if(d2<R*R&&d2>.01){var d=Math.sqrt(d2),f=1-d/R;tx=dx/d*f*PUSH;ty=dy/d*f*PUSH;}
+  }
+  var e=1-Math.pow(1-((tx||ty)?GO:BACK),k);
+  s.ox+=(tx-s.ox)*e;s.oy+=(ty-s.oy)*e;
+  x.globalAlpha=s.a*(calm?1:.8+.2*Math.sin(t*s.s+s.t));
+  x.drawImage(s.img,s.x+s.ox-s.r,s.y+s.oy-s.r,s.r*2,s.r*2);
+ }
+ x.globalAlpha=1;
+ requestAnimationFrame(draw);
+}
+size();requestAnimationFrame(draw);
+})();
 </script>
 </body>
 </html>
